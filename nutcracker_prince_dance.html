@@ -1,0 +1,2056 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>胡桃鉗王子可愛舞蹈動畫</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    @keyframes gentlePulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+    }
+    .pulse-cta {
+      animation: gentlePulse 1.9s ease-in-out infinite;
+    }
+    canvas {
+      display: block;
+      touch-action: manipulation;
+    }
+  </style>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="py-1.5 space-y-2 min-w-0">
+    <!-- Theater Stage Container -->
+    <div id="stageWrap" class="relative w-full rounded-xl overflow-hidden border border-[var(--card-border)] select-none" style="height: 328px;">
+      <canvas id="stage" class="w-full h-full cursor-pointer"></canvas>
+
+      <!-- Top-left Move Badge (inside stage, minimal chrome) -->
+      <div class="pointer-events-none absolute top-2.5 left-3 flex items-center gap-1.5">
+        <span id="actBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium backdrop-blur-md"
+              style="background: rgba(20, 12, 34, 0.72); color: #fef3c7; border: 1px solid rgba(251, 191, 36, 0.45);">
+          <span id="actDot" class="w-2 h-2 rounded-full" style="background: #fbbf24;"></span>
+          <span id="actTitle">✨ 準備登場 · 胡桃鉗王子</span>
+        </span>
+      </div>
+
+      <!-- Top-right Beat / Progress Pill -->
+      <div class="pointer-events-none absolute top-2.5 right-3 hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs backdrop-blur-md"
+           style="background: rgba(20, 12, 34, 0.68); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.3);">
+        <span id="musicLabel">🎵 胡桃鉗進行曲</span>
+      </div>
+
+      <!-- Initial Play Overlay CTA (disappears on first play) -->
+      <div id="startOverlay" class="absolute inset-0 flex flex-col items-center justify-end pb-6 pointer-events-none">
+        <button id="startBtn" type="button"
+                class="pulse-cta pointer-events-auto inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold shadow-lg transition-transform active:scale-95"
+                style="background: linear-gradient(135deg, #dc2626, #b91c1c); color: #fffbeb; border: 1.5px solid #fcd34d; box-shadow: 0 6px 20px rgba(0,0,0,0.45);">
+          <span>▶</span>
+          <span>點擊開啟胡桃鉗音樂＆開始跳舞</span>
+          <span>🎵</span>
+        </button>
+      </div>
+
+      <!-- Subtle Tap Hint (shown while playing) -->
+      <div id="tapHint" class="pointer-events-none absolute bottom-2 right-3 text-xs opacity-0 transition-opacity duration-500"
+           style="color: rgba(254, 243, 199, 0.78); text-shadow: 0 1px 4px rgba(0,0,0,0.8);">
+        點一下王子會開心跳躍喔 ✨
+      </div>
+    </div>
+
+    <!-- Single Compact Control Row -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs min-w-0">
+      <div class="flex items-center gap-1.5 min-w-0">
+        <button id="playPauseBtn" type="button"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer shrink-0">
+          <span id="playIcon">▶</span>
+          <span id="playText">播放</span>
+        </button>
+
+        <button id="muteBtn" type="button" title="開關音效"
+                class="inline-flex items-center justify-center px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:opacity-85 transition cursor-pointer shrink-0">
+          <span id="muteIcon">🔊</span>
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+        <label class="inline-flex items-center gap-1 text-[var(--muted-foreground)] min-w-0">
+          <span class="hidden sm:inline">曲目</span>
+          <select id="trackSelect"
+                  class="px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs cursor-pointer focus:outline-none">
+            <option value="march">🎺 進行曲 (March)</option>
+            <option value="sugarplum">✨ 糖梅仙子 (Sugar Plum)</option>
+            <option value="trepak">🎻 俄羅斯舞 (Trepak)</option>
+            <option value="waltz">❄️ 花之圓舞曲 (Waltz)</option>
+          </select>
+        </label>
+
+        <label class="inline-flex items-center gap-1 text-[var(--muted-foreground)] min-w-0">
+          <span class="hidden sm:inline">舞步</span>
+          <select id="moveSelect"
+                  class="px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs cursor-pointer focus:outline-none">
+            <option value="auto">✨ 自動連跳 (全6段)</option>
+            <option value="0">1. 發條小士兵踏步</option>
+            <option value="1">2. 紳士敬禮與鞠躬</option>
+            <option value="2">3. 彈簧玩偶小跳步</option>
+            <option value="3">4. 芭蕾華麗旋轉圈</option>
+            <option value="4">5. 小軍刀大跳躍</option>
+            <option value="5">6. 雪花圓舞謝幕</option>
+          </select>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    // =========================================================================
+    // 1. TCHAIKOVSKY NUTCRACKER WEB AUDIO ORCHESTRA SYNTHESIZER
+    // =========================================================================
+    const NOTE_MAP = {
+      'C': 0, 'C#': 1, 'Db': 1, 'D': 2, 'D#': 3, 'Eb': 3, 'E': 4, 'F': 5,
+      'F#': 6, 'Gb': 6, 'G': 7, 'G#': 8, 'Ab': 8, 'A': 9, 'A#': 10, 'Bb': 10, 'B': 11
+    };
+
+    function noteToFreq(note) {
+      if (!note) return 0;
+      const m = /^([A-G][#b]?)(\d)$/.exec(note);
+      if (!m) return 0;
+      const midi = (parseInt(m[2], 10) + 1) * 12 + NOTE_MAP[m[1]];
+      return 440 * Math.pow(2, (midi - 69) / 12);
+    }
+
+    // Track definitions: each note is [noteNameOrArray, durationInBeats, instrument, gain]
+    // All tracks carefully transcribed from Tchaikovsky's Op. 71 score!
+    const TRACKS = {
+      march: {
+        name: '🎵 胡桃鉗進行曲 (March)',
+        bpm: 132,
+        beatsPerBar: 4,
+        // 16-bar crisp loop: Iconic Trumpet Fanfare + Tripping Strings + Lyrical B-theme
+        events: (() => {
+          const ev = [];
+          const add = (t, note, dur, inst, vol = 0.22) => ev.push({ t, note, dur, inst, vol });
+
+          // Helper for the iconic 2-bar March fanfare (G -> Em -> Bm -> Em)
+          function fanfare(start) {
+            // Bar 1: D5(q), D5-D5-D5(triplet), E5(q), E5(q)
+            add(start + 0, 'D5', 0.55, 'brass', 0.24);
+            add(start + 0, ['G3', 'B3', 'D4'], 0.5, 'pizz', 0.14);
+            add(start + 0, 'G2', 0.45, 'timpani', 0.22);
+
+            add(start + 1.0, 'D5', 0.26, 'brass', 0.20);
+            add(start + 1.333, 'D5', 0.26, 'brass', 0.20);
+            add(start + 1.666, 'D5', 0.26, 'brass', 0.22);
+            add(start + 1.0, 'snare', 0.1, 'snare', 0.11);
+            add(start + 1.333, 'snare', 0.08, 'snare', 0.08);
+            add(start + 1.666, 'snare', 0.08, 'snare', 0.09);
+
+            add(start + 2.0, 'E5', 0.55, 'brass', 0.25);
+            add(start + 2.0, ['E3', 'G3', 'B3'], 0.5, 'pizz', 0.15);
+            add(start + 2.0, 'E2', 0.45, 'timpani', 0.18);
+
+            add(start + 3.0, 'E5', 0.55, 'brass', 0.24);
+            add(start + 3.0, ['E3', 'G3', 'B3'], 0.45, 'pizz', 0.13);
+            add(start + 3.0, 'snare', 0.1, 'snare', 0.11);
+
+            // Bar 2: F#5(q), D5(q), E5(q+)
+            add(start + 4.0, 'F#5', 0.6, 'brass', 0.26);
+            add(start + 4.0, ['B2', 'F#3', 'B3', 'D4'], 0.55, 'pizz', 0.15);
+            add(start + 4.0, 'B2', 0.45, 'timpani', 0.20);
+
+            add(start + 5.0, 'D5', 0.55, 'brass', 0.23);
+            add(start + 5.0, ['B3', 'D4'], 0.45, 'pizz', 0.12);
+            add(start + 5.0, 'snare', 0.1, 'snare', 0.10);
+
+            add(start + 6.0, 'E5', 1.1, 'brass', 0.26);
+            add(start + 6.0, ['E3', 'G3', 'B3'], 0.9, 'pizz', 0.15);
+            add(start + 6.0, 'tri', 0.5, 'triangle', 0.10);
+          }
+
+          // Bars 1-4: Fanfare x2
+          fanfare(0);
+          fanfare(8);
+
+          // Bars 5-8: Playful tripping woodwinds & strings answer!
+          const run5 = ['C5','D5','C5','B4','A4','G4','F#4','D4'];
+          run5.forEach((n, i) => add(16 + i * 0.5, n, 0.36, 'flute', 0.22));
+          add(16, ['C3','E3','A3'], 0.6, 'pizz', 0.14);
+          add(18, ['D3','F#3','A3'], 0.6, 'pizz', 0.14);
+
+          const run6 = ['B4','C5','B4','A4','G4','F#4','E4','G4'];
+          run6.forEach((n, i) => add(20 + i * 0.5, n, 0.36, 'flute', 0.22));
+          add(20, ['G3','B3','D4'], 0.6, 'pizz', 0.14);
+          add(22, ['E3','G3','B3'], 0.6, 'pizz', 0.14);
+
+          const run7 = ['F#4','E4','D#4','A4','G4','F#4','E4','B4'];
+          run7.forEach((n, i) => add(24 + i * 0.5, n, 0.36, 'flute', 0.22));
+          add(24, ['B2','F#3','A3'], 0.6, 'pizz', 0.14);
+          add(26, ['E3','G3','B3'], 0.6, 'pizz', 0.14);
+
+          // Bar 8: Sparkly cadence into D major
+          ['C5','B4','A4','G4'].forEach((n, i) => add(28 + i * 0.5, n, 0.38, 'flute', 0.22));
+          add(30.0, 'D5', 0.7, 'brass', 0.24);
+          add(30.0, ['D3','F#3','A3'], 0.7, 'pizz', 0.16);
+          add(31.0, 'A5', 0.22, 'celesta', 0.18);
+          add(31.25, 'B5', 0.22, 'celesta', 0.18);
+          add(31.5, 'C#6', 0.22, 'celesta', 0.19);
+          add(31.75, 'D6', 0.32, 'celesta', 0.22);
+
+          // Bars 9-12: Fanfare reprise with sparkle
+          fanfare(32);
+          fanfare(40);
+
+          // Bars 13-16: Bright B-section (Toy Soldier Triumph!)
+          add(48, 'B4', 0.55, 'brass', 0.23);
+          add(48, ['E3','G3','B3'], 0.55, 'pizz', 0.14);
+          add(49.0, 'B4', 0.25, 'brass', 0.20);
+          add(49.333, 'B4', 0.25, 'brass', 0.20);
+          add(49.666, 'B4', 0.25, 'brass', 0.21);
+          add(50.0, 'G4', 0.55, 'brass', 0.23);
+          add(51.0, 'E4', 0.55, 'brass', 0.22);
+
+          add(52.0, 'B5', 1.2, 'celesta', 0.24);
+          add(52.0, 'B5', 1.0, 'flute', 0.16);
+          add(52.0, ['E3','G3','B3'], 0.9, 'pizz', 0.14);
+          add(52.0, 'tri', 0.6, 'triangle', 0.12);
+          add(54.0, 'G5', 0.65, 'flute', 0.20);
+          add(55.0, 'E5', 0.65, 'flute', 0.20);
+
+          add(56.0, 'C5', 0.6, 'flute', 0.22);
+          add(56.0, ['C3','E3','A3'], 0.6, 'pizz', 0.14);
+          add(57.0, 'E5', 0.6, 'flute', 0.22);
+          add(58.0, 'F#5', 0.6, 'brass', 0.22);
+          add(58.0, ['D3','F#3','A3'], 0.6, 'pizz', 0.15);
+          add(59.0, 'A5', 0.6, 'celesta', 0.22);
+
+          // Bar 16: Joyful scale down & brass flourish back to G!
+          ['G5','F#5','E5','D5','C5','B4','A4','F#4'].forEach((n, i) => {
+            add(60 + i * 0.5, n, 0.38, i < 4 ? 'celesta' : 'flute', 0.21);
+          });
+          add(60.0, ['G3','B3','D4'], 0.8, 'pizz', 0.15);
+          add(62.0, ['D3','F#3','A3'], 0.8, 'pizz', 0.16);
+          add(63.0, 'snare', 0.12, 'snare', 0.12);
+          add(63.5, 'snare', 0.12, 'snare', 0.13);
+
+          return { totalBeats: 64, list: ev };
+        })()
+      },
+
+      sugarplum: {
+        name: '✨ 糖梅仙子之舞 (Sugar Plum)',
+        bpm: 74,
+        beatsPerBar: 2,
+        events: (() => {
+          const ev = [];
+          const add = (t, note, dur, inst, vol = 0.22) => ev.push({ t, note, dur, inst, vol });
+
+          // Pizzicato bass pulse helper
+          for (let b = 0; b < 32; b++) {
+            const bassCycle = ['E3','B2','E3','B2','E3','B2','E3','B2',
+                               'E3','B2','A2','E3','B2','F#3','B2','B2'];
+            const bn = bassCycle[b % bassCycle.length];
+            add(b, bn, 0.38, 'pizz', 0.15);
+            if (b % 2 === 1) add(b, ['E4','G4'], 0.22, 'pizz', 0.08);
+          }
+
+          // Bars 1-2 (beats 0-3): Iconic opening pizzicato intro
+          add(0.0, 'E4', 0.35, 'pizz', 0.15);
+          add(0.5, 'F#4', 0.35, 'pizz', 0.15);
+          add(1.0, 'G4', 0.35, 'pizz', 0.16);
+          add(1.5, 'D#4', 0.35, 'pizz', 0.15);
+          add(2.0, 'E4', 0.35, 'pizz', 0.15);
+          add(2.5, 'F#4', 0.35, 'pizz', 0.15);
+          add(3.0, 'G4', 0.35, 'pizz', 0.16);
+          add(3.5, 'D#4', 0.35, 'pizz', 0.15);
+
+          // Main Celesta Phrase A (beats 4-11)
+          function phraseA(s) {
+            add(s + 0.5, 'G5', 0.24, 'celesta', 0.26);
+            add(s + 0.75, 'E5', 0.24, 'celesta', 0.24);
+            add(s + 1.0, 'G5', 0.45, 'celesta', 0.27);
+            add(s + 1.5, 'F#5', 0.45, 'celesta', 0.25);
+
+            add(s + 2.0, 'D#5', 0.45, 'celesta', 0.25);
+            add(s + 2.5, 'E5', 0.45, 'celesta', 0.24);
+            add(s + 3.0, 'D5', 0.22, 'celesta', 0.22);
+            add(s + 3.25, 'D5', 0.22, 'celesta', 0.22);
+            add(s + 3.5, 'D5', 0.42, 'celesta', 0.24);
+
+            add(s + 4.0, 'C#5', 0.22, 'celesta', 0.22);
+            add(s + 4.25, 'C#5', 0.22, 'celesta', 0.22);
+            add(s + 4.5, 'C#5', 0.42, 'celesta', 0.24);
+            add(s + 5.0, 'C5', 0.22, 'celesta', 0.22);
+            add(s + 5.25, 'C5', 0.22, 'celesta', 0.22);
+            add(s + 5.5, 'C5', 0.42, 'celesta', 0.24);
+
+            add(s + 6.0, 'B4', 0.24, 'celesta', 0.22);
+            add(s + 6.25, 'E5', 0.24, 'celesta', 0.24);
+            add(s + 6.5, 'C5', 0.24, 'celesta', 0.23);
+            add(s + 6.75, 'E5', 0.24, 'celesta', 0.24);
+            add(s + 7.0, 'B4', 0.8, 'celesta', 0.26);
+          }
+
+          phraseA(4);
+
+          // Phrase B (beats 12-19)
+          add(12.5, 'G4', 0.24, 'celesta', 0.24);
+          add(12.75, 'E4', 0.24, 'celesta', 0.22);
+          add(13.0, 'G4', 0.45, 'celesta', 0.25);
+          add(13.5, 'F#4', 0.45, 'celesta', 0.24);
+
+          add(14.0, 'C5', 0.45, 'celesta', 0.25);
+          add(14.5, 'B4', 0.45, 'celesta', 0.24);
+          add(15.0, 'G5', 0.22, 'celesta', 0.25);
+          add(15.25, 'G5', 0.22, 'celesta', 0.25);
+          add(15.5, 'G5', 0.42, 'celesta', 0.27);
+
+          add(16.0, 'F#5', 0.22, 'celesta', 0.24);
+          add(16.25, 'F#5', 0.22, 'celesta', 0.24);
+          add(16.5, 'F#5', 0.42, 'celesta', 0.26);
+          add(17.0, 'E5', 0.22, 'celesta', 0.24);
+          add(17.25, 'E5', 0.22, 'celesta', 0.24);
+          add(17.5, 'E5', 0.42, 'celesta', 0.26);
+
+          add(18.0, 'D#5', 0.24, 'celesta', 0.24);
+          add(18.25, 'F#5', 0.24, 'celesta', 0.25);
+          add(18.5, 'E5', 0.24, 'celesta', 0.24);
+          add(18.75, 'F#5', 0.24, 'celesta', 0.25);
+          add(19.0, 'D#5', 0.85, 'celesta', 0.26);
+          add(19.0, 'tri', 0.5, 'triangle', 0.08);
+
+          // Phrase A' (beats 20-27)
+          phraseA(20);
+
+          // Magical descending chromatic cadence (beats 28-31)
+          add(28.0, 'E5', 0.24, 'celesta', 0.24);
+          add(28.25, 'C#5', 0.24, 'celesta', 0.23);
+          add(28.5, 'E5', 0.24, 'celesta', 0.24);
+          add(28.75, 'D#5', 0.24, 'celesta', 0.24);
+
+          add(29.0, 'D5', 0.24, 'celesta', 0.23);
+          add(29.25, 'B4', 0.24, 'celesta', 0.22);
+          add(29.5, 'D5', 0.24, 'celesta', 0.23);
+          add(29.75, 'C#5', 0.24, 'celesta', 0.23);
+
+          add(30.0, 'C5', 0.24, 'celesta', 0.23);
+          add(30.25, 'A4', 0.24, 'celesta', 0.22);
+          add(30.5, 'C5', 0.24, 'celesta', 0.23);
+          add(30.75, 'B4', 0.24, 'celesta', 0.23);
+
+          add(31.0, 'B4', 0.22, 'celesta', 0.23);
+          add(31.25, 'D#5', 0.22, 'celesta', 0.24);
+          add(31.5, 'F#5', 0.22, 'celesta', 0.25);
+          add(31.75, 'B5', 0.45, 'celesta', 0.27);
+
+          return { totalBeats: 32, list: ev };
+        })()
+      },
+
+      trepak: {
+        name: '🎻 俄羅斯舞 (Trepak)',
+        bpm: 156,
+        beatsPerBar: 2,
+        events: (() => {
+          const ev = [];
+          const add = (t, note, dur, inst, vol = 0.22) => ev.push({ t, note, dur, inst, vol });
+
+          function motif(s) {
+            // Energetic G-major Trepak bounce (4 beats = 2 bars of 2/4)
+            add(s + 0.0, 'G5', 0.35, 'flute', 0.23);
+            add(s + 0.0, ['G3','B3','D4'], 0.35, 'pizz', 0.16);
+            add(s + 0.0, 'G2', 0.35, 'timpani', 0.22);
+
+            add(s + 0.5, 'G5', 0.22, 'flute', 0.21);
+            add(s + 0.75, 'F#5', 0.22, 'flute', 0.21);
+
+            add(s + 1.0, 'G5', 0.35, 'flute', 0.24);
+            add(s + 1.0, 'E5', 0.35, 'brass', 0.16);
+            add(s + 1.0, ['C3','E3','G3'], 0.35, 'pizz', 0.15);
+            add(s + 1.0, 'snare', 0.08, 'snare', 0.11);
+
+            add(s + 1.5, 'D5', 0.22, 'flute', 0.21);
+            add(s + 1.75, 'C5', 0.22, 'flute', 0.21);
+
+            add(s + 2.0, 'B4', 0.35, 'brass', 0.22);
+            add(s + 2.0, ['G3','B3','D4'], 0.35, 'pizz', 0.15);
+            add(s + 2.5, 'D5', 0.35, 'flute', 0.22);
+
+            add(s + 3.0, 'G5', 0.35, 'brass', 0.24);
+            add(s + 3.0, ['D3','F#3','A3'], 0.35, 'pizz', 0.16);
+            add(s + 3.0, 'snare', 0.08, 'snare', 0.12);
+            add(s + 3.5, 'F#5', 0.35, 'flute', 0.22);
+          }
+
+          motif(0);
+          motif(4);
+
+          // Jumping folk phrase (beats 8-15)
+          const jump = [
+            ['E5',0.5],['G5',0.5],['F#5',0.5],['A5',0.5],
+            ['G5',0.5],['B5',0.5],['A5',0.5],['F#5',0.5],
+            ['G5',0.5],['D5',0.5],['E5',0.5],['C5',0.5],
+            ['D5',0.5],['B4',0.5],['G4',1.0]
+          ];
+          let pos = 8;
+          jump.forEach(([n, d], idx) => {
+            add(pos, n, d * 0.78, idx % 2 === 0 ? 'brass' : 'celesta', 0.23);
+            if (idx % 2 === 0) add(pos, idx % 4 === 0 ? 'G2' : 'D3', 0.35, 'timpani', 0.18);
+            if (idx % 2 === 1) add(pos, 'snare', 0.08, 'snare', 0.11);
+            pos += d;
+          });
+          add(15.0, 'tri', 0.5, 'triangle', 0.12);
+
+          motif(16);
+          motif(20);
+
+          // Accelerating celebratory finish (beats 24-31)
+          const fin = ['G5','A5','B5','G5','A5','B5','C6','A5','B5','G5','A5','F#5','G5','D5','B4','G5'];
+          fin.forEach((n, i) => {
+            add(24 + i * 0.5, n, 0.36, i >= 12 ? 'brass' : 'flute', 0.24);
+            if (i % 2 === 0) add(24 + i * 0.5, i % 4 === 0 ? ['G3','B3','D4'] : ['D3','F#3','A3'], 0.35, 'pizz', 0.16);
+            if (i % 2 === 1) add(24 + i * 0.5, 'snare', 0.08, 'snare', 0.12);
+          });
+          add(31.5, 'tri', 0.6, 'triangle', 0.13);
+
+          return { totalBeats: 32, list: ev };
+        })()
+      },
+
+      waltz: {
+        name: '❄️ 花之圓舞曲 (Waltz)',
+        bpm: 152,
+        beatsPerBar: 3,
+        events: (() => {
+          const ev = [];
+          const add = (t, note, dur, inst, vol = 0.20) => ev.push({ t, note, dur, inst, vol });
+
+          // 16 bars of lush 3/4 Waltz in D major (48 beats)
+          const chords = [
+            ['D3',['F#3','A3','D4']], ['D3',['F#3','A3','D4']],
+            ['A2',['E3','A3','C#4']], ['A2',['E3','G3','C#4']],
+            ['G2',['D3','G3','B3']],  ['E3',['G3','B3','E4']],
+            ['A2',['E3','A3','C#4']], ['D3',['F#3','A3','D4']],
+            ['D3',['F#3','A3','D4']], ['B2',['D3','F#3','B3']],
+            ['E3',['G3','B3','E4']],  ['A2',['E3','G3','C#4']],
+            ['G2',['D3','G3','B3']],  ['D3',['F#3','A3','D4']],
+            ['A2',['E3','G3','C#4']], ['D3',['F#3','A3','D4']]
+          ];
+
+          chords.forEach(([bass, chord], bar) => {
+            const s = bar * 3;
+            add(s + 0, bass, 0.9, 'pizz', 0.16);
+            add(s + 1, chord, 0.65, 'string', 0.11);
+            add(s + 2, chord, 0.65, 'string', 0.10);
+          });
+
+          // Sweeping Waltz of the Flowers melody
+          const mel = [
+            [0, 'F#4', 2.8], [3, 'B4', 1.8], [5, 'A4', 0.9],
+            [6, 'G4', 2.8],  [9, 'E4', 1.8], [11, 'F#4', 0.9],
+            [12, 'G4', 1.8], [14, 'F#4', 0.9], [15, 'E4', 1.8], [17, 'D4', 0.9],
+            [18, 'E4', 2.8], [21, 'F#4', 2.6],
+            [24, 'A4', 2.8], [27, 'D5', 1.8], [29, 'C#5', 0.9],
+            [30, 'B4', 2.8], [33, 'G4', 1.8], [35, 'A4', 0.9],
+            [36, 'B4', 1.8], [38, 'A4', 0.9], [39, 'F#4', 1.8], [41, 'D4', 0.9],
+            [42, 'E4', 1.8], [44, 'A4', 0.9], [45, 'D5', 2.8]
+          ];
+          mel.forEach(([t, n, d]) => {
+            add(t, n, d, 'string', 0.22);
+            if (d >= 2.5) add(t, n, 0.9, 'celesta', 0.14);
+          });
+
+          // Twinkling celesta harp sparkles on bars 4, 8, 12, 16
+          [9, 21, 33, 45].forEach(s => {
+            ['D5','F#5','A5','D6'].forEach((n, i) => add(s + i * 0.45, n, 0.55, 'celesta', 0.13));
+          });
+
+          return { totalBeats: 48, list: ev };
+        })()
+      }
+    };
+
+    class NutcrackerOrchestra {
+      constructor() {
+        this.ctx = null;
+        this.master = null;
+        this.reverbIn = null;
+        this.muted = false;
+        this.playing = false;
+        this.trackKey = 'march';
+        this.timer = null;
+        this.startTime = 0;
+        this.lastScheduledBeat = -0.001;
+        this.totalElapsedBeats = 0;
+        this.noiseBuf = null;
+        this.onBeatPulse = null;
+      }
+
+      ensureContext() {
+        if (this.ctx) {
+          if (this.ctx.state === 'suspended') this.ctx.resume();
+          return;
+        }
+        const AC = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AC();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = this.muted ? 0 : 0.72;
+        this.master.connect(this.ctx.destination);
+
+        // Warm concert-hall stereo-ish echo reverb
+        this.reverbIn = this.ctx.createGain();
+        const delay1 = this.ctx.createDelay(0.5);
+        delay1.delayTime.value = 0.14;
+        const delay2 = this.ctx.createDelay(0.5);
+        delay2.delayTime.value = 0.23;
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 2200;
+        const fb = this.ctx.createGain();
+        fb.gain.value = 0.26;
+        const wet = this.ctx.createGain();
+        wet.gain.value = 0.22;
+
+        this.reverbIn.connect(delay1);
+        delay1.connect(delay2);
+        delay2.connect(lp);
+        lp.connect(fb);
+        fb.connect(delay1);
+        lp.connect(wet);
+        wet.connect(this.master);
+
+        // Pre-build noise buffer for crisp toy-soldier snare
+        const sr = this.ctx.sampleRate;
+        this.noiseBuf = this.ctx.createBuffer(1, sr * 0.2, sr);
+        const data = this.noiseBuf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      }
+
+      setMuted(m) {
+        this.muted = m;
+        if (this.master && this.ctx) {
+          this.master.gain.setTargetAtTime(m ? 0 : 0.72, this.ctx.currentTime, 0.03);
+        }
+      }
+
+      setTrack(key) {
+        const wasPlaying = this.playing;
+        this.trackKey = key;
+        if (wasPlaying) {
+          this.stop();
+          this.start();
+        }
+      }
+
+      start() {
+        this.ensureContext();
+        this.playing = true;
+        this.startTime = this.ctx.currentTime + 0.05;
+        this.lastScheduledBeat = -0.001;
+        this.schedule();
+        this.timer = setInterval(() => this.schedule(), 35);
+      }
+
+      stop() {
+        this.playing = false;
+        if (this.timer) {
+          clearInterval(this.timer);
+          this.timer = null;
+        }
+      }
+
+      getCurrentBeat() {
+        if (!this.playing || !this.ctx) return this.totalElapsedBeats;
+        const tr = TRACKS[this.trackKey];
+        const elapsed = Math.max(0, this.ctx.currentTime - this.startTime);
+        this.totalElapsedBeats = elapsed * (tr.bpm / 60);
+        return this.totalElapsedBeats;
+      }
+
+      playHappyChime() {
+        this.ensureContext();
+        if (this.muted) return;
+        const now = this.ctx.currentTime;
+        ['C6', 'E6', 'G6', 'C7'].forEach((n, i) => {
+          this.triggerInstrument(now + i * 0.055, n, 0.35, 'celesta', 0.16);
+        });
+      }
+
+      schedule() {
+        if (!this.playing || !this.ctx) return;
+        const tr = TRACKS[this.trackKey];
+        const secPerBeat = 60 / tr.bpm;
+        const now = this.ctx.currentTime;
+        const currentBeat = (now - this.startTime) / secPerBeat;
+        const lookaheadBeats = 0.28 / secPerBeat;
+        const endBeat = currentBeat + lookaheadBeats;
+        const loopLen = tr.events.totalBeats;
+
+        const startCycle = Math.max(0, Math.floor(Math.max(0, this.lastScheduledBeat) / loopLen));
+        const endCycle = Math.floor(Math.max(0, endBeat) / loopLen);
+
+        for (let c = startCycle; c <= endCycle; c++) {
+          for (const e of tr.events.list) {
+            const absBeat = c * loopLen + e.t;
+            if (absBeat > this.lastScheduledBeat && absBeat <= endBeat) {
+              const when = this.startTime + absBeat * secPerBeat;
+              if (when >= now - 0.02) {
+                const durSec = Math.max(0.05, e.dur * secPerBeat);
+                if (Array.isArray(e.note)) {
+                  e.note.forEach(n => this.triggerInstrument(when, n, durSec, e.inst, e.vol / Math.sqrt(e.note.length)));
+                } else {
+                  this.triggerInstrument(when, e.note, durSec, e.inst, e.vol);
+                }
+              }
+            }
+          }
+        }
+        this.lastScheduledBeat = Math.max(this.lastScheduledBeat, endBeat);
+      }
+
+      triggerInstrument(when, note, dur, inst, vol) {
+        const ctx = this.ctx;
+        if (!ctx) return;
+
+        if (inst === 'snare') {
+          const src = ctx.createBufferSource();
+          src.buffer = this.noiseBuf;
+          const hp = ctx.createBiquadFilter();
+          hp.type = 'bandpass';
+          hp.frequency.value = 1800;
+          hp.Q.value = 1.2;
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(vol, when);
+          g.gain.exponentialRampToValueAtTime(0.0008, when + 0.09);
+          src.connect(hp);
+          hp.connect(g);
+          g.connect(this.master);
+          src.start(when);
+          src.stop(when + 0.1);
+          return;
+        }
+
+        if (inst === 'triangle') {
+          [2637, 3951, 5274].forEach((f, idx) => {
+            const osc = ctx.createOscillator();
+            osc.type = 'sine';
+            osc.frequency.value = f;
+            const g = ctx.createGain();
+            g.gain.setValueAtTime(vol / (idx + 1.5), when);
+            g.gain.exponentialRampToValueAtTime(0.0006, when + 0.55);
+            osc.connect(g);
+            g.connect(this.reverbIn);
+            g.connect(this.master);
+            osc.start(when);
+            osc.stop(when + 0.58);
+          });
+          return;
+        }
+
+        const freq = noteToFreq(note);
+        if (!freq) return;
+
+        if (inst === 'timpani') {
+          const osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq * 1.12, when);
+          osc.frequency.exponentialRampToValueAtTime(freq, when + 0.06);
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.001, when);
+          g.gain.linearRampToValueAtTime(vol, when + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.001, when + Math.min(0.45, dur + 0.2));
+          osc.connect(g);
+          g.connect(this.master);
+          osc.start(when);
+          osc.stop(when + 0.5);
+          return;
+        }
+
+        if (inst === 'celesta') {
+          // Pure bell-like celesta (fundamental + shimmering 2nd & 4th partials)
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.0001, when);
+          g.gain.linearRampToValueAtTime(vol, when + 0.008);
+          g.gain.exponentialRampToValueAtTime(0.0008, when + Math.max(0.45, dur * 1.4));
+
+          const osc1 = ctx.createOscillator();
+          osc1.type = 'sine';
+          osc1.frequency.value = freq;
+
+          const osc2 = ctx.createOscillator();
+          osc2.type = 'sine';
+          osc2.frequency.value = freq * 2;
+          const g2 = ctx.createGain();
+          g2.gain.value = 0.22;
+
+          const osc3 = ctx.createOscillator();
+          osc3.type = 'sine';
+          osc3.frequency.value = freq * 4;
+          const g3 = ctx.createGain();
+          g3.gain.value = 0.06;
+
+          osc1.connect(g);
+          osc2.connect(g2); g2.connect(g);
+          osc3.connect(g3); g3.connect(g);
+          g.connect(this.master);
+          g.connect(this.reverbIn);
+
+          const stopAt = when + Math.max(0.5, dur * 1.45);
+          osc1.start(when); osc1.stop(stopAt);
+          osc2.start(when); osc2.stop(stopAt);
+          osc3.start(when); osc3.stop(stopAt);
+          return;
+        }
+
+        if (inst === 'brass') {
+          const osc = ctx.createOscillator();
+          osc.type = 'sawtooth';
+          osc.frequency.value = freq;
+          const osc2 = ctx.createOscillator();
+          osc2.type = 'triangle';
+          osc2.frequency.value = freq * 1.002;
+
+          const lp = ctx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.setValueAtTime(freq * 1.8, when);
+          lp.frequency.linearRampToValueAtTime(Math.min(4800, freq * 5.2), when + 0.045);
+          lp.frequency.exponentialRampToValueAtTime(freq * 2.2, when + dur);
+
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.0001, when);
+          g.gain.linearRampToValueAtTime(vol, when + 0.025);
+          g.gain.setValueAtTime(vol * 0.85, when + Math.max(0.04, dur * 0.75));
+          g.gain.exponentialRampToValueAtTime(0.0008, when + dur + 0.06);
+
+          osc.connect(lp);
+          osc2.connect(lp);
+          lp.connect(g);
+          g.connect(this.master);
+          g.connect(this.reverbIn);
+
+          osc.start(when); osc.stop(when + dur + 0.08);
+          osc2.start(when); osc2.stop(when + dur + 0.08);
+          return;
+        }
+
+        if (inst === 'flute') {
+          const osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          const osc2 = ctx.createOscillator();
+          osc2.type = 'triangle';
+          osc2.frequency.value = freq * 2;
+          const g2 = ctx.createGain();
+          g2.gain.value = 0.08;
+
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.0001, when);
+          g.gain.linearRampToValueAtTime(vol, when + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.001, when + dur + 0.05);
+
+          osc.connect(g);
+          osc2.connect(g2); g2.connect(g);
+          g.connect(this.master);
+          g.connect(this.reverbIn);
+
+          osc.start(when); osc.stop(when + dur + 0.07);
+          osc2.start(when); osc2.stop(when + dur + 0.07);
+          return;
+        }
+
+        if (inst === 'pizz') {
+          const osc = ctx.createOscillator();
+          osc.type = 'triangle';
+          osc.frequency.value = freq;
+          const lp = ctx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.setValueAtTime(freq * 4, when);
+          lp.frequency.exponentialRampToValueAtTime(freq * 1.4, when + 0.16);
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.0001, when);
+          g.gain.linearRampToValueAtTime(vol, when + 0.008);
+          g.gain.exponentialRampToValueAtTime(0.0008, when + Math.min(0.28, dur + 0.12));
+
+          osc.connect(lp);
+          lp.connect(g);
+          g.connect(this.master);
+          osc.start(when);
+          osc.stop(when + 0.3);
+          return;
+        }
+
+        // Lush legato strings
+        const osc1 = ctx.createOscillator();
+        osc1.type = 'sawtooth';
+        osc1.frequency.value = freq * 0.998;
+        const osc2 = ctx.createOscillator();
+        osc2.type = 'sawtooth';
+        osc2.frequency.value = freq * 1.0025;
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = Math.min(2600, freq * 3.2);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, when);
+        g.gain.linearRampToValueAtTime(vol, when + Math.min(0.12, dur * 0.3));
+        g.gain.setValueAtTime(vol * 0.88, when + Math.max(0.12, dur * 0.75));
+        g.gain.exponentialRampToValueAtTime(0.0008, when + dur + 0.12);
+
+        osc1.connect(lp);
+        osc2.connect(lp);
+        lp.connect(g);
+        g.connect(this.master);
+        g.connect(this.reverbIn);
+        osc1.start(when); osc1.stop(when + dur + 0.15);
+        osc2.start(when); osc2.stop(when + dur + 0.15);
+      }
+    }
+
+    // =========================================================================
+    // 2. STAGE, CHOREOGRAPHY & CUTE CHIBI NUTCRACKER PRINCE RENDERER
+    // =========================================================================
+    const ACTS = [
+      { id: 0, title: '1/6 · 發條小士兵踏步', emoji: '🥁', color: '#f59e0b', beats: 16 },
+      { id: 1, title: '2/6 · 紳士敬禮與鞠躬', emoji: '🎩', color: '#fbbf24', beats: 12 },
+      { id: 2, title: '3/6 · 彈簧玩偶小跳步', emoji: '⭐', color: '#f472b6', beats: 16 },
+      { id: 3, title: '4/6 · 芭蕾華麗旋轉圈', emoji: '💫', color: '#38bdf8', beats: 12 },
+      { id: 4, title: '5/6 · 小軍刀大跳躍！', emoji: '⚔️', color: '#f87171', beats: 16 },
+      { id: 5, title: '6/6 · 雪花圓舞謝幕',   emoji: '❄️', color: '#a78bfa', beats: 16 }
+    ];
+    const TOTAL_CYCLE_BEATS = ACTS.reduce((s, a) => s + a.beats, 0);
+
+    const canvas = document.getElementById('stage');
+    const ctx = canvas.getContext('2d');
+    const stageWrap = document.getElementById('stageWrap');
+    const actTitleEl = document.getElementById('actTitle');
+    const actDotEl = document.getElementById('actDot');
+    const musicLabelEl = document.getElementById('musicLabel');
+    const startOverlay = document.getElementById('startOverlay');
+    const startBtn = document.getElementById('startBtn');
+    const tapHint = document.getElementById('tapHint');
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const playIcon = document.getElementById('playIcon');
+    const playText = document.getElementById('playText');
+    const muteBtn = document.getElementById('muteBtn');
+    const muteIcon = document.getElementById('muteIcon');
+    const trackSelect = document.getElementById('trackSelect');
+    const moveSelect = document.getElementById('moveSelect');
+
+    const orchestra = new NutcrackerOrchestra();
+    let W = 680, H = 328, dpr = 1;
+
+    function resize() {
+      const rect = stageWrap.getBoundingClientRect();
+      W = Math.max(300, rect.width);
+      H = Math.max(240, rect.height);
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    // Ambient Stars & Snowflakes
+    const stars = Array.from({ length: 42 }, (_, i) => ({
+      x: (Math.sin(i * 91.7) * 0.5 + 0.5),
+      y: (Math.cos(i * 47.3) * 0.5 + 0.5) * 0.62,
+      r: 0.9 + (i % 3) * 0.7,
+      phase: i * 1.1
+    }));
+
+    const snowflakes = Array.from({ length: 46 }, (_, i) => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 1.4 + Math.random() * 2.8,
+      vy: 0.03 + Math.random() * 0.06,
+      vx: (Math.random() - 0.5) * 0.025,
+      wobble: Math.random() * Math.PI * 2
+    }));
+
+    // Interactive particle bursts (sparkles, musical notes, hearts)
+    const particles = [];
+    function spawnParticles(x, y, count, kind = 'star') {
+      const symbols = kind === 'note' ? ['♪', '♫', '✦'] : kind === 'heart' ? ['❤', '✦', '♪'] : ['✦', '★', '✧'];
+      const colors = ['#fde047', '#fef08a', '#fda4af', '#93c5fd', '#ffffff'];
+      for (let i = 0; i < count; i++) {
+        const ang = -Math.PI * 0.9 + Math.random() * Math.PI * 0.8;
+        const spd = 45 + Math.random() * 110;
+        particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd + (Math.random() - 0.5) * 40,
+          vy: Math.sin(ang) * spd - 20,
+          life: 1,
+          decay: 0.65 + Math.random() * 0.55,
+          size: 11 + Math.random() * 7,
+          sym: symbols[Math.floor(Math.random() * symbols.length)],
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rot: (Math.random() - 0.5) * 0.6
+        });
+      }
+    }
+
+    // Spring physics for the Prince's cute white hat plume!
+    let plumeAngle = 0, plumeVel = 0;
+    let lastPrinceY = 0;
+    let happyReactionTimer = 0;
+    let previewBeat = 0;
+    let lastFrameTime = performance.now();
+    let hasStartedOnce = false;
+    let lastBeatInt = -1;
+    let currentActIdx = 0;
+
+    // Prince's live screen coordinates for hit-testing clicks
+    let princeScreenX = 340, princeScreenY = 230;
+
+    function getActiveActAndPhase(beat) {
+      const manual = moveSelect.value;
+      if (manual !== 'auto') {
+        const idx = parseInt(manual, 10);
+        const act = ACTS[idx] || ACTS[0];
+        const localBeat = ((beat % act.beats) + act.beats) % act.beats;
+        return { act, localBeat, progress: localBeat / act.beats };
+      }
+      const mod = ((beat % TOTAL_CYCLE_BEATS) + TOTAL_CYCLE_BEATS) % TOTAL_CYCLE_BEATS;
+      let acc = 0;
+      for (const act of ACTS) {
+        if (mod < acc + act.beats) {
+          const localBeat = mod - acc;
+          return { act, localBeat, progress: localBeat / act.beats };
+        }
+        acc += act.beats;
+      }
+      return { act: ACTS[0], localBeat: 0, progress: 0 };
+    }
+
+    // Compute expressive articulated pose for the Nutcracker Prince!
+    function computePose(actId, localBeat, progress, isPlaying, tSec) {
+      const p = {
+        xNorm: 0.5,       // horizontal position on stage (0..1)
+        jumpY: 0,         // pixels lifted above floor
+        bodyTilt: 0,      // radians
+        headTilt: 0,      // radians
+        headBob: 0,       // px
+        facing: 1,        // 1 right, -1 left
+        spinScaleX: 1,    // cos(spin) for 3D pirouette illusion!
+        showBack: false,
+        leftHip: 0, leftKnee: 0,
+        rightHip: 0, rightKnee: 0,
+        leftShoulder: 0.25, leftElbow: 0.35,
+        rightShoulder: -0.25, rightElbow: -0.35,
+        eyeMode: 'open',  // 'open' | 'happy' | 'wink' | 'determined'
+        blushBoost: 0,
+        showSaber: false,
+        saberAngle: -0.6,
+        mouseVisible: false,
+        mouseX: 0.84,
+        mouseScared: false,
+        snowBoost: 1,
+        mustacheWiggle: Math.sin(localBeat * Math.PI * 2) * 0.08
+      };
+
+      // Idle cute preview before user clicks Play
+      if (!isPlaying && !hasStartedOnce) {
+        const b = tSec * 2.1;
+        p.jumpY = Math.abs(Math.sin(b * Math.PI)) * 6;
+        p.headTilt = Math.sin(b * Math.PI * 0.5) * 0.1;
+        p.bodyTilt = Math.sin(b * Math.PI * 0.5) * 0.05;
+        // Cute welcoming wave!
+        p.rightShoulder = -2.25 + Math.sin(tSec * 7.5) * 0.3;
+        p.rightElbow = -0.35 + Math.sin(tSec * 7.5) * 0.25;
+        p.leftShoulder = 0.45;
+        p.leftElbow = 0.5;
+        p.eyeMode = Math.sin(tSec * 1.4) > 0.72 ? 'happy' : 'open';
+        p.blushBoost = 0.2;
+        return p;
+      }
+
+      const b = localBeat;
+      const stepSin = Math.sin(b * Math.PI);
+      const stepCos = Math.cos(b * Math.PI);
+
+      if (actId === 0) {
+        // ACT 1: Clockwork Toy Soldier March! Crisp wooden-doll marching left & right
+        const patrol = Math.sin(progress * Math.PI * 2);
+        p.xNorm = 0.5 + patrol * 0.24;
+        p.facing = Math.cos(progress * Math.PI * 2) >= 0 ? 1 : -1;
+        // Crisp clockwork knee lift (snappy curve; negative hip = forward, positive knee = bend down)
+        const march = Math.sin(b * Math.PI);
+        const snap = Math.sign(march) * Math.pow(Math.abs(march), 0.6);
+        p.jumpY = Math.abs(Math.sin(b * Math.PI)) * 9;
+        p.bodyTilt = snap * 0.06;
+        p.headTilt = -snap * 0.08;
+        p.headBob = Math.abs(march) * 3;
+        p.leftHip = -Math.max(0, snap) * 1.0 + Math.max(0, -snap) * 0.34;
+        p.leftKnee = Math.max(0, snap) * 1.25;
+        p.rightHip = -Math.max(0, -snap) * 1.0 + Math.max(0, snap) * 0.34;
+        p.rightKnee = Math.max(0, -snap) * 1.25;
+        // Stiff adorable 90-degree bent marching arms (swinging opposite to legs!)
+        p.leftShoulder = snap * 0.78;
+        p.leftElbow = -1.15;
+        p.rightShoulder = -snap * 0.78;
+        p.rightElbow = -1.15;
+        p.eyeMode = (Math.floor(b) % 4 === 3) ? 'happy' : 'open';
+      }
+      else if (actId === 1) {
+        // ACT 2: Crisp Toy-Soldier Salute & Gallant Royal Bow!
+        p.xNorm = 0.5;
+        if (progress < 0.45) {
+          // Click heels & snappy salute!
+          const sub = progress / 0.45;
+          p.jumpY = sub < 0.25 ? Math.sin(sub * 4 * Math.PI) * 10 : 0;
+          p.rightShoulder = -2.45;
+          p.rightElbow = -1.35;
+          p.leftShoulder = 0.18;
+          p.leftElbow = 0.12;
+          p.headTilt = -0.06;
+          p.eyeMode = sub > 0.35 ? 'wink' : 'open';
+          p.blushBoost = 0.35;
+        } else {
+          // Sweeping courtly ballet bow!
+          const bowWave = Math.sin(((progress - 0.45) / 0.55) * Math.PI);
+          p.bodyTilt = bowWave * 0.34;
+          p.headTilt = bowWave * 0.2;
+          p.rightShoulder = -0.4 - bowWave * 1.2;
+          p.rightElbow = -0.35 + bowWave * 0.2;
+          p.leftShoulder = 0.35 + bowWave * 1.15;
+          p.leftElbow = 0.45;
+          p.leftHip = bowWave * 0.22;
+          p.rightHip = -bowWave * 0.36;
+          p.rightKnee = bowWave * 0.34;
+          p.eyeMode = bowWave > 0.3 ? 'happy' : 'open';
+          p.blushBoost = 0.5 * bowWave;
+        }
+      }
+      else if (actId === 2) {
+        // ACT 3: Springy Wind-Up Doll Hops & Relevé Sway!
+        const hopPhase = b % 1;
+        const hopArc = Math.sin(hopPhase * Math.PI);
+        p.xNorm = 0.5 + Math.sin(b * Math.PI * 0.5) * 0.16;
+        p.jumpY = hopArc * 28;
+        p.bodyTilt = Math.sin(b * Math.PI * 0.5) * 0.14;
+        p.headTilt = -p.bodyTilt * 0.8;
+        // Cute outward-splayed ballet hop legs!
+        p.leftHip = 0.2 + hopArc * 0.36;
+        p.rightHip = -0.2 - hopArc * 0.36;
+        p.leftKnee = -hopArc * 0.35;
+        p.rightKnee = hopArc * 0.35;
+        // Cheerful arms popping up & wide on alternate hops
+        const armUp = (Math.floor(b) % 2 === 0);
+        p.leftShoulder = armUp ? (2.25 - hopArc * 0.2) : (1.35 + hopArc * 0.3);
+        p.rightShoulder = armUp ? (-2.25 + hopArc * 0.2) : (-1.35 - hopArc * 0.3);
+        p.leftElbow = armUp ? -0.55 : 0.35;
+        p.rightElbow = armUp ? 0.55 : -0.35;
+        p.eyeMode = 'happy';
+        p.blushBoost = 0.45;
+      }
+      else if (actId === 3) {
+        // ACT 4: Graceful Ballet Pirouette Spins!
+        p.xNorm = 0.5 + Math.sin(progress * Math.PI * 2) * 0.06;
+        if (progress < 0.15) {
+          // Cute ballet plié preparation
+          p.jumpY = -6 * Math.sin((progress / 0.15) * Math.PI);
+          p.leftShoulder = 1.4; p.rightShoulder = -1.4;
+          p.leftHip = 0.22; p.leftKnee = -0.38;
+          p.rightHip = -0.22; p.rightKnee = 0.38;
+          p.eyeMode = 'open';
+        } else if (progress < 0.82) {
+          // Fast multi-turn pirouette en relevé!
+          const spinProg = (progress - 0.15) / 0.67;
+          const angle = spinProg * Math.PI * 6; // 3 crisp full rotations!
+          const c = Math.cos(angle);
+          p.spinScaleX = Math.abs(c) < 0.14 ? (c >= 0 ? 0.14 : -0.14) : c;
+          p.showBack = Math.sin(angle) < 0;
+          p.jumpY = 8 + Math.sin(spinProg * Math.PI) * 6;
+          // Iconic ballet passé leg (right knee out, boot tucked at left knee)!
+          p.rightHip = -1.02;
+          p.rightKnee = 1.72;
+          p.leftHip = 0; p.leftKnee = 0;
+          // Graceful rounded ballet arms en haut
+          p.leftShoulder = 2.55; p.leftElbow = -0.85;
+          p.rightShoulder = -2.55; p.rightElbow = 0.85;
+          p.eyeMode = 'happy';
+          p.blushBoost = 0.5;
+        } else {
+          // Ta-da! Finish pose!
+          const fin = (progress - 0.82) / 0.18;
+          p.jumpY = Math.sin(fin * Math.PI) * 10;
+          p.leftShoulder = 2.1; p.leftElbow = -0.3;
+          p.rightShoulder = -2.1; p.rightElbow = 0.3;
+          p.eyeMode = 'wink';
+          p.blushBoost = 0.6;
+        }
+      }
+      else if (actId === 4) {
+        // ACT 5: Heroic Toy-Saber Flourish & Grand Jeté Leap (with cheeky Mouse!)
+        p.showSaber = true;
+        p.mouseVisible = true;
+        if (progress < 0.42) {
+          // Cheeky Mouse peeks in; Prince strikes adorable en-garde fencing lunge!
+          const sub = progress / 0.42;
+          p.xNorm = 0.34;
+          p.facing = 1;
+          p.mouseX = 0.92 - Math.min(1, sub * 1.4) * 0.16;
+          p.mouseScared = sub > 0.65;
+          p.bodyTilt = 0.16;
+          p.leftHip = 0.45; p.leftKnee = 0.2;
+          p.rightHip = -0.65; p.rightKnee = 0.65;
+          p.rightShoulder = -1.55 + Math.sin(b * Math.PI * 2) * 0.22;
+          p.rightElbow = -0.22;
+          p.saberAngle = -0.25 + Math.sin(b * Math.PI * 2) * 0.32;
+          p.leftShoulder = 2.2; p.leftElbow = -0.7;
+          p.eyeMode = 'determined';
+        } else if (progress < 0.78) {
+          // SOARING BALLET GRAND JETÉ (split leap across stage!)
+          const leap = (progress - 0.42) / 0.36;
+          p.xNorm = 0.34 + leap * 0.36;
+          p.facing = 1;
+          p.jumpY = Math.sin(leap * Math.PI) * 66;
+          p.bodyTilt = 0.16 * Math.sin(leap * Math.PI);
+          const split = Math.sin(leap * Math.PI);
+          p.rightHip = -1.25 * split;
+          p.rightKnee = 0.15 * split;
+          p.leftHip = 1.18 * split;
+          p.leftKnee = 0.22 * split;
+          p.rightShoulder = -2.1; p.rightElbow = -0.15;
+          p.saberAngle = -0.85;
+          p.leftShoulder = 1.5; p.leftElbow = 0.2;
+          p.eyeMode = 'happy';
+          p.mouseScared = true;
+          p.mouseX = 0.76 + leap * 0.32; // Mouse scurries off stage right!
+        } else {
+          // Victory saber raise!
+          const vic = (progress - 0.78) / 0.22;
+          p.xNorm = 0.70 - vic * 0.20;
+          p.facing = 1;
+          p.jumpY = Math.sin(vic * Math.PI) * 14;
+          p.rightShoulder = -2.75; p.rightElbow = -0.1;
+          p.saberAngle = -1.45;
+          p.leftShoulder = 0.6; p.leftElbow = 0.9;
+          p.eyeMode = 'happy';
+          p.blushBoost = 0.55;
+          p.mouseVisible = false;
+        }
+      }
+      else {
+        // ACT 6: Enchanted Snowflake Waltz & Curtain Call Finale!
+        p.snowBoost = 2.4;
+        const sway = Math.sin(b * Math.PI * 0.66);
+        p.xNorm = 0.5 + sway * 0.14;
+        p.jumpY = Math.abs(Math.sin(b * Math.PI * 0.66)) * 12;
+        p.bodyTilt = sway * 0.14;
+        p.headTilt = -sway * 0.1;
+        if (progress < 0.72) {
+          // Graceful swaying waltz port de bras
+          p.leftShoulder = 1.85 + sway * 0.45;
+          p.leftElbow = -0.5;
+          p.rightShoulder = -1.85 + sway * 0.45;
+          p.rightElbow = 0.5;
+          p.leftHip = sway * 0.35;
+          p.rightHip = -sway * 0.35;
+          p.leftKnee = Math.max(0, sway) * 0.35;
+          p.rightKnee = Math.max(0, -sway) * 0.35;
+          p.eyeMode = 'happy';
+          p.blushBoost = 0.4;
+        } else {
+          // Sweet final curtain bow!
+          const bow = Math.sin(((progress - 0.72) / 0.28) * Math.PI);
+          p.bodyTilt = bow * 0.32;
+          p.rightShoulder = -0.7 - bow * 1.1;
+          p.leftShoulder = 0.7 + bow * 1.1;
+          p.eyeMode = 'happy';
+          p.blushBoost = 0.65;
+        }
+      }
+
+      // Click-on-Prince bonus happy jump reaction!
+      if (happyReactionTimer > 0) {
+        const boost = Math.sin(happyReactionTimer * Math.PI);
+        p.jumpY += boost * 34;
+        p.eyeMode = 'happy';
+        p.blushBoost = 0.8;
+        p.leftShoulder = 2.45;
+        p.rightShoulder = -2.45;
+      }
+
+      return p;
+    }
+
+    // =========================================================================
+    // 3. DRAWING HELPERS (Bolshoi Stage, Christmas Tree, Marie, Mouse, Prince)
+    // =========================================================================
+    function drawBackground(tSec, beatPulse, snowBoost) {
+      // Deep fairytale midnight sky backdrop
+      const sky = ctx.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, '#0b1026');
+      sky.addColorStop(0.58, '#1a1b44');
+      sky.addColorStop(0.82, '#2a1d3d');
+      sky.addColorStop(1, '#1a1122');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H);
+
+      // Soft magical radial glow behind the Christmas tree
+      const treeX = W * 0.5;
+      const treeGlow = ctx.createRadialGradient(treeX, H * 0.44, 15, treeX, H * 0.44, Math.min(W, H) * 0.58);
+      treeGlow.addColorStop(0, `rgba(253, 224, 71, ${0.18 + beatPulse * 0.08})`);
+      treeGlow.addColorStop(0.5, 'rgba(245, 158, 11, 0.06)');
+      treeGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = treeGlow;
+      ctx.fillRect(0, 0, W, H);
+
+      // Twinkling background stars
+      stars.forEach(s => {
+        const alpha = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(tSec * 2.4 + s.phase));
+        ctx.fillStyle = `rgba(254, 249, 195, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Giant Bolshoi Glowing Christmas Tree in center background
+      const floorY = H * 0.78;
+      const treeBaseY = floorY - 6;
+      const treeH = H * 0.62;
+      const tiers = [
+        { y: 0.00, w: 0.34, h: 0.32 },
+        { y: 0.24, w: 0.28, h: 0.30 },
+        { y: 0.47, w: 0.21, h: 0.28 },
+        { y: 0.69, w: 0.13, h: 0.26 }
+      ];
+      const maxTreeW = Math.min(W * 0.36, 210);
+
+      // Trunk
+      ctx.fillStyle = '#451a03';
+      ctx.fillRect(treeX - 10, treeBaseY - 14, 20, 18);
+
+      // Pine layers
+      tiers.forEach((tr, idx) => {
+        const yBot = treeBaseY - tr.y * treeH;
+        const yTop = yBot - tr.h * treeH;
+        const halfW = maxTreeW * (tr.w / 0.34);
+        const grad = ctx.createLinearGradient(treeX, yTop, treeX, yBot);
+        grad.addColorStop(0, idx % 2 === 0 ? '#14532d' : '#166534');
+        grad.addColorStop(1, '#052e16');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(treeX, yTop);
+        ctx.lineTo(treeX + halfW, yBot);
+        ctx.quadraticCurveTo(treeX, yBot + 8, treeX - halfW, yBot);
+        ctx.closePath();
+        ctx.fill();
+
+        // Warm golden garland curve
+        ctx.strokeStyle = `rgba(252, 211, 77, ${0.42 + beatPulse * 0.2})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(treeX - halfW * 0.72, yBot - 7);
+        ctx.quadraticCurveTo(treeX, yBot + 5, treeX + halfW * 0.72, yBot - 7);
+        ctx.stroke();
+      });
+
+      // Twinkling Christmas Tree Ornaments & Fairy Lights
+      const ornamentCoords = [
+        [-0.55, 0.12, '#ef4444'], [0.0, 0.14, '#fde047'], [0.52, 0.11, '#38bdf8'],
+        [-0.38, 0.32, '#fde047'], [0.35, 0.34, '#f472b6'], [-0.08, 0.36, '#ef4444'],
+        [-0.25, 0.54, '#38bdf8'], [0.24, 0.55, '#fde047'], [0.0, 0.68, '#ef4444'],
+        [-0.14, 0.76, '#fde047'], [0.14, 0.76, '#f472b6']
+      ];
+      ornamentCoords.forEach(([ox, oy, col], i) => {
+        const px = treeX + ox * maxTreeW * 0.9;
+        const py = treeBaseY - oy * treeH;
+        const glow = 0.65 + 0.35 * Math.sin(tSec * 4.5 + i * 1.3) + beatPulse * 0.3;
+        ctx.fillStyle = col;
+        ctx.globalAlpha = Math.min(1, glow);
+        ctx.beginPath();
+        ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      });
+
+      // Radiant Star atop the Christmas Tree (Bolshoi signature!)
+      const starY = treeBaseY - treeH * 0.97;
+      drawStar(treeX, starY, 5, 11 + beatPulse * 2.5, 4.8, '#fde047', '#fffbeb');
+
+      // Warm Polished Wooden Ballet Stage Floor
+      const floorGrad = ctx.createLinearGradient(0, floorY, 0, H);
+      floorGrad.addColorStop(0, '#5c341d');
+      floorGrad.addColorStop(0.28, '#432314');
+      floorGrad.addColorStop(1, '#26120b');
+      ctx.fillStyle = floorGrad;
+      ctx.fillRect(0, floorY, W, H - floorY);
+
+      // Subtle perspective stage floorboards
+      ctx.strokeStyle = 'rgba(255, 224, 178, 0.08)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i <= 4; i++) {
+        const y = floorY + (H - floorY) * (i / 4.5);
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+      }
+      // Golden stage rim highlight
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.25)';
+      ctx.fillRect(0, floorY, W, 2);
+
+      // Cute Cheering Little Marie on far left (watching her Prince dance!)
+      drawMiniMarie(W * 0.13, floorY + 12, tSec, beatPulse);
+
+      // Soft golden stage spotlight cone following the Prince
+      const spot = ctx.createRadialGradient(princeScreenX, floorY + 18, 12, princeScreenX, floorY + 18, 115);
+      spot.addColorStop(0, `rgba(254, 240, 138, ${0.26 + beatPulse * 0.08})`);
+      spot.addColorStop(0.65, 'rgba(254, 240, 138, 0.07)');
+      spot.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = spot;
+      ctx.beginPath();
+      ctx.ellipse(princeScreenX, floorY + 20, 115, 28, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawCurtains(beatPulse) {
+      // Rich Bolshoi crimson velvet side curtains
+      const cw = Math.min(54, W * 0.09);
+      const drawSide = (isRight) => {
+        ctx.save();
+        if (isRight) {
+          ctx.translate(W, 0);
+          ctx.scale(-1, 1);
+        }
+        const g = ctx.createLinearGradient(0, 0, cw * 1.4, 0);
+        g.addColorStop(0, '#5b0c16');
+        g.addColorStop(0.55, '#991b1b');
+        g.addColorStop(1, '#7f1d1d');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(cw * 1.15, 0);
+        ctx.quadraticCurveTo(cw * 0.9, H * 0.42, cw * 0.38, H * 0.62);
+        ctx.quadraticCurveTo(cw * 0.72, H * 0.82, cw * 0.52, H);
+        ctx.lineTo(0, H);
+        ctx.closePath();
+        ctx.fill();
+
+        // Gold curtain trim
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cw * 1.15, 0);
+        ctx.quadraticCurveTo(cw * 0.9, H * 0.42, cw * 0.38, H * 0.62);
+        ctx.quadraticCurveTo(cw * 0.72, H * 0.82, cw * 0.52, H);
+        ctx.stroke();
+
+        // Gold tie-back tassel
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(cw * 0.4, H * 0.62, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      };
+      drawSide(false);
+      drawSide(true);
+
+      // Subtle glowing footlights along the bottom edge
+      const count = 7;
+      for (let i = 1; i <= count; i++) {
+        const fx = (W / (count + 1)) * i;
+        const fy = H - 5;
+        const rg = ctx.createRadialGradient(fx, fy, 1, fx, fy, 14 + beatPulse * 4);
+        rg.addColorStop(0, 'rgba(254, 240, 138, 0.75)');
+        rg.addColorStop(1, 'rgba(254, 240, 138, 0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 16, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawStar(cx, cy, spikes, outerR, innerR, fill, stroke) {
+      ctx.save();
+      ctx.beginPath();
+      let rot = -Math.PI / 2;
+      const step = Math.PI / spikes;
+      ctx.moveTo(cx, cy - outerR);
+      for (let i = 0; i < spikes; i++) {
+        ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+        rot += step;
+        ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+        rot += step;
+      }
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Adorable miniature Marie cheering from stage left
+    function drawMiniMarie(x, y, tSec, beatPulse) {
+      if (W < 380) return; // keep super spacious on narrow phones
+      ctx.save();
+      ctx.translate(x, y - beatPulse * 3);
+      const sc = 0.62;
+      ctx.scale(sc, sc);
+
+      // Soft shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.beginPath();
+      ctx.ellipse(0, 6, 16, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Pink-white ballet dress
+      ctx.fillStyle = '#fce7f3';
+      ctx.beginPath();
+      ctx.moveTo(-14, -4);
+      ctx.quadraticCurveTo(0, -34, 14, -4);
+      ctx.quadraticCurveTo(0, 2, -14, -4);
+      ctx.fill();
+      ctx.strokeStyle = '#f9a8d4';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Head & golden hair bow
+      ctx.fillStyle = '#fde2c4';
+      ctx.beginPath();
+      ctx.arc(0, -38, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#92400e';
+      ctx.beginPath();
+      ctx.arc(0, -41, 11.5, Math.PI, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f472b6';
+      ctx.beginPath();
+      ctx.arc(-6, -50, 4, 0, Math.PI * 2);
+      ctx.arc(6, -50, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Happy eyes & clapping tiny hands
+      ctx.fillStyle = '#1e1b4b';
+      ctx.beginPath();
+      ctx.arc(-3.5, -38, 1.5, 0, Math.PI * 2);
+      ctx.arc(3.5, -38, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      const clap = Math.sin(tSec * 9) * 3;
+      ctx.fillStyle = '#fde2c4';
+      ctx.beginPath();
+      ctx.arc(10 + clap * 0.5, -24, 3.2, 0, Math.PI * 2);
+      ctx.arc(15 - clap * 0.5, -24, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Cheeky cute cartoon Mouse for Act 5!
+    function drawCuteMouse(x, y, scared, tSec) {
+      ctx.save();
+      ctx.translate(x, y);
+      const bob = Math.abs(Math.sin(tSec * 14)) * (scared ? 6 : 2);
+      ctx.translate(0, -bob);
+
+      // Shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.32)';
+      ctx.beginPath();
+      ctx.ellipse(0, 4 + bob, 16, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Curled pink tail
+      ctx.strokeStyle = '#f9a8d4';
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(12, -8);
+      ctx.quadraticCurveTo(26, -18 + Math.sin(tSec * 12) * 4, 24, -4);
+      ctx.stroke();
+
+      // Round grey mouse body
+      ctx.fillStyle = '#94a3b8';
+      ctx.beginPath();
+      ctx.ellipse(0, -10, 15, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Big round ears with pink inside
+      [[-8, -22], [5, -22]].forEach(([ex, ey]) => {
+        ctx.fillStyle = '#94a3b8';
+        ctx.beginPath(); ctx.arc(ex, ey, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fbcfe8';
+        ctx.beginPath(); ctx.arc(ex, ey, 4, 0, Math.PI * 2); ctx.fill();
+      });
+
+      // Tiny Mouse King gold crown!
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.moveTo(-6, -24); ctx.lineTo(-4, -31); ctx.lineTo(0, -26);
+      ctx.lineTo(4, -31); ctx.lineTo(6, -24); ctx.closePath();
+      ctx.fill();
+
+      // Cute eyes & pink nose
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(-6, -12, scared ? 2.5 : 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fb7185';
+      ctx.beginPath();
+      ctx.arc(-15, -9, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Surprised "!" bubble when scared by the Prince's Grand Jeté!
+      if (scared) {
+        ctx.fillStyle = '#fef08a';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('!', -4, -36);
+      }
+      ctx.restore();
+    }
+
+    // Helper: articulated limb (thigh/shin or upper/forearm)
+    function drawLimb(x, y, a1, len1, a2, len2, w1, w2, col1, col2, footFn) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(a1);
+      // Upper segment
+      ctx.strokeStyle = col1;
+      ctx.lineWidth = w1;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, len1);
+      ctx.stroke();
+
+      ctx.translate(0, len1);
+      ctx.rotate(a2);
+      // Lower segment
+      ctx.strokeStyle = col2;
+      ctx.lineWidth = w2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, len2);
+      ctx.stroke();
+
+      if (footFn) {
+        ctx.translate(0, len2);
+        footFn();
+      }
+      ctx.restore();
+    }
+
+    // THE STAR OF THE SHOW: Super-Cute Chibi Bolshoi Nutcracker Prince!
+    function drawNutcrackerPrince(pose, tSec) {
+      const floorY = H * 0.78 + 20;
+      const px = W * pose.xNorm;
+      const py = floorY - pose.jumpY;
+      princeScreenX = px;
+      princeScreenY = py - 58;
+
+      // Update hat plume spring physics!
+      const dy = py - lastPrinceY;
+      lastPrinceY = py;
+      const targetPlume = Math.max(-0.55, Math.min(0.55, -pose.bodyTilt * 1.1 + dy * 0.04));
+      plumeVel += (targetPlume - plumeAngle) * 0.24;
+      plumeVel *= 0.80;
+      plumeAngle += plumeVel;
+
+      // Ground shadow (scales softly with jump height!)
+      const shadowScale = Math.max(0.42, 1 - pose.jumpY / 115);
+      ctx.fillStyle = `rgba(10, 5, 18, ${0.42 * shadowScale})`;
+      ctx.beginPath();
+      ctx.ellipse(px, floorY + 2, 26 * shadowScale, 7.5 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(px, py);
+      // Scale nicely to canvas height
+      const scale = Math.min(1.08, Math.max(0.84, H / 315));
+      ctx.scale(scale * pose.facing * pose.spinScaleX, scale);
+
+      // Hip base height above feet
+      const hipY = -44;
+      ctx.translate(0, hipY);
+      ctx.rotate(pose.bodyTilt);
+
+      // Boot drawing callback
+      const drawBoot = () => {
+        // Gold cuff
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(-5.5, -13, 11, 3.2);
+        // Glossy black hussar boot
+        ctx.fillStyle = '#18181b';
+        ctx.beginPath();
+        ctx.roundRect(-5.5, -10, 11, 14, 3);
+        ctx.fill();
+        // Cute rounded toe pointing forward
+        ctx.beginPath();
+        ctx.ellipse(3.5, 2.5, 6.8, 4.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Specular boot shine
+        ctx.fillStyle = 'rgba(255,255,255,0.28)';
+        ctx.beginPath();
+        ctx.ellipse(4.5, 1.2, 2.5, 1.2, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+      };
+
+      const drawHand = (holdSaber) => {
+        // White ballet glove!
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 1, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        if (holdSaber) {
+          ctx.save();
+          ctx.rotate(pose.saberAngle);
+          // Gold hilt & guard
+          ctx.fillStyle = '#f59e0b';
+          ctx.fillRect(-2.2, -5, 4.4, 10);
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(2.5, 0, 5.5, -Math.PI * 0.5, Math.PI * 0.5);
+          ctx.stroke();
+          // Sparkling silver toy-saber blade!
+          const bg = ctx.createLinearGradient(0, -4, 0, -42);
+          bg.addColorStop(0, '#e2e8f0');
+          bg.addColorStop(0.5, '#ffffff');
+          bg.addColorStop(1, '#bae6fd');
+          ctx.fillStyle = bg;
+          ctx.beginPath();
+          ctx.moveTo(-2, -4);
+          ctx.lineTo(2, -4);
+          ctx.lineTo(1.2, -38);
+          ctx.lineTo(0, -43);
+          ctx.lineTo(-2.2, -37);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+      };
+
+      // 1. Back Arm
+      drawLimb(-13, -24, pose.leftShoulder, 16, pose.leftElbow, 14, 7.5, 6.8, '#b91c1c', '#dc2626', () => drawHand(false));
+
+      // 2. Back Leg (crisp white ballet tights + shiny black boot)
+      drawLimb(-7, 2, pose.leftHip, 20, pose.leftKnee, 18, 9.5, 8.2, '#f8fafc', '#f1f5f9', drawBoot);
+
+      // 3. Front Leg
+      drawLimb(7, 2, pose.rightHip, 20, pose.rightKnee, 18, 9.5, 8.2, '#ffffff', '#f8fafc', drawBoot);
+
+      // 4. Chili-Red & Gold Bolshoi Hussar Tunic Torso!
+      // Flared red tunic skirt
+      ctx.fillStyle = '#b91c1c';
+      ctx.beginPath();
+      ctx.moveTo(-14, -4);
+      ctx.lineTo(14, -4);
+      ctx.lineTo(18, 10);
+      ctx.quadraticCurveTo(0, 14, -18, 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Main tunic chest
+      const tunicGrad = ctx.createLinearGradient(-15, -32, 15, -2);
+      tunicGrad.addColorStop(0, '#ef4444');
+      tunicGrad.addColorStop(0.55, '#dc2626');
+      tunicGrad.addColorStop(1, '#991b1b');
+      ctx.fillStyle = tunicGrad;
+      ctx.beginPath();
+      ctx.roundRect(-15, -32, 30, 30, 8);
+      ctx.fill();
+
+      // Gold hussar chest braiding & shiny brass buttons (front vs back during spin!)
+      if (!pose.showBack) {
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2;
+        [-24, -18, -12].forEach(by => {
+          ctx.beginPath();
+          ctx.moveTo(-9, by);
+          ctx.lineTo(9, by);
+          ctx.stroke();
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.arc(-9, by, 2, 0, Math.PI * 2);
+          ctx.arc(9, by, 2, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      } else {
+        // Cute gold coattail buttons on the back during pirouette!
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(-5, -8, 2.2, 0, Math.PI * 2);
+        ctx.arc(5, -8, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Black royal belt with gleaming gold buckle
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(-15.5, -7, 31, 5.5);
+      if (!pose.showBack) {
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-4.5, -7.5, 9, 6.5);
+      }
+
+      // Crisp white collar
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.roundRect(-8, -35, 16, 6, 3);
+      ctx.fill();
+
+      // Royal Gold Epaulettes on shoulders!
+      [[-15, -30], [15, -30]].forEach(([ex, ey]) => {
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.ellipse(ex, ey, 6.2, 3.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      });
+
+      // 5. Cute Chibi Head + Iconic Shako Hat + Bouncy Plume!
+      ctx.save();
+      ctx.translate(0, -49 + pose.headBob);
+      ctx.rotate(pose.headTilt);
+
+      // Soft warm hair tufts on sides (or full back of hair during spin)
+      ctx.fillStyle = '#78350f';
+      if (pose.showBack) {
+        ctx.beginPath();
+        ctx.arc(0, 0, 19.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(-16, 2, 7, 0, Math.PI * 2);
+        ctx.arc(16, 2, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Chibi round face
+        const faceGrad = ctx.createRadialGradient(-4, -5, 3, 0, 0, 21);
+        faceGrad.addColorStop(0, '#fff1e0');
+        faceGrad.addColorStop(1, '#fbd3a8');
+        ctx.fillStyle = faceGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, 19, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Rosy cute Nutcracker doll cheeks!
+        const blushAlpha = Math.min(0.85, 0.42 + pose.blushBoost * 0.42);
+        ctx.fillStyle = `rgba(251, 113, 133, ${blushAlpha})`;
+        ctx.beginPath();
+        ctx.ellipse(-10.5, 4.5, 4.8, 3.1, 0, 0, Math.PI * 2);
+        ctx.ellipse(10.5, 4.5, 4.8, 3.1, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Natural blink timer
+        const blinkCycle = (tSec % 4.2);
+        const isBlink = blinkCycle > 4.02;
+
+        // Expressive Big Cute Eyes!
+        const drawEye = (ex, isRightEye) => {
+          if (pose.eyeMode === 'happy' || isBlink || (pose.eyeMode === 'wink' && isRightEye)) {
+            ctx.strokeStyle = '#1e1b4b';
+            ctx.lineWidth = 2.4;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.arc(ex, 0, 4.2, Math.PI * 1.12, Math.PI * 1.88);
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = '#1e1b4b';
+            ctx.beginPath();
+            ctx.ellipse(ex, -1.2, 3.6, 4.4, 0, 0, Math.PI * 2);
+            ctx.fill();
+            // Twin sparkling white catchlights!
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(ex - 1.2, -2.8, 1.5, 0, Math.PI * 2);
+            ctx.arc(ex + 1.2, 0.4, 0.75, 0, Math.PI * 2);
+            ctx.fill();
+            // Determined cute eyebrow for saber act
+            if (pose.eyeMode === 'determined') {
+              ctx.strokeStyle = '#78350f';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.moveTo(ex - 4, isRightEye ? -6 : -8);
+              ctx.lineTo(ex + 4, isRightEye ? -8 : -6);
+              ctx.stroke();
+            }
+          }
+        };
+        drawEye(-6.8, false);
+        drawEye(6.8, true);
+
+        // Iconic Adorable Curled Nutcracker Mustache (wiggles slightly on the beat!)
+        ctx.save();
+        ctx.translate(0, 6.2);
+        ctx.fillStyle = '#5c2d16';
+        [-1, 1].forEach(side => {
+          ctx.save();
+          ctx.scale(side, 1);
+          ctx.rotate(pose.mustacheWiggle);
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.quadraticCurveTo(5, -3.2, 10.5, -0.5);
+          ctx.quadraticCurveTo(13, 1.2, 11.5, 3.2);
+          ctx.quadraticCurveTo(9, 1.5, 5, 2.6);
+          ctx.quadraticCurveTo(2, 2.8, 0, 1.4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        });
+        ctx.restore();
+
+        // Cheerful tiny mouth under mustache
+        ctx.strokeStyle = '#be123c';
+        ctx.lineWidth = 1.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(0, 8.8, 3.2, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+      }
+
+      // Tall Glossy Royal Shako Hat!
+      ctx.save();
+      ctx.translate(0, -14);
+      // Black brim / visor
+      ctx.fillStyle = '#09090b';
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 20, 4.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Shako cylinder (slightly flared top)
+      const hatGrad = ctx.createLinearGradient(-16, -24, 16, 2);
+      hatGrad.addColorStop(0, '#27272a');
+      hatGrad.addColorStop(0.5, '#18181b');
+      hatGrad.addColorStop(1, '#09090b');
+      ctx.fillStyle = hatGrad;
+      ctx.beginPath();
+      ctx.moveTo(-15, 2);
+      ctx.lineTo(-17.5, -24);
+      ctx.quadraticCurveTo(0, -28, 17.5, -24);
+      ctx.lineTo(15, 2);
+      ctx.closePath();
+      ctx.fill();
+      // Gold hat band & diagonal braid
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(-15.5, -3.5, 31, 4);
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-16.5, -22);
+      ctx.quadraticCurveTo(0, -15, 16.5, -22);
+      ctx.stroke();
+      // Shining golden star emblem on front of shako!
+      if (!pose.showBack) {
+        drawStar(0, -12, 5, 5.8, 2.5, '#fde047', '#f59e0b');
+      }
+
+      // Bouncy White Feather Plume (with live spring physics!)
+      ctx.save();
+      ctx.translate(0, -25);
+      ctx.rotate(plumeAngle);
+      ctx.fillStyle = '#fffbeb';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(-8, -8, -7, -20, 0, -24);
+      ctx.bezierCurveTo(7, -20, 8, -8, 0, 0);
+      ctx.fill();
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      // Gold rosette pin at plume base
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(0, -1, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.restore(); // end hat
+      ctx.restore(); // end head
+
+      // 6. Front Arm (drawn in front of torso; holds saber in Act 5!)
+      drawLimb(13, -24, pose.rightShoulder, 16, pose.rightElbow, 14, 7.5, 6.8, '#dc2626', '#ef4444', () => drawHand(pose.showSaber));
+
+      ctx.restore(); // end Prince
+    }
+
+    function updateAndDrawSnowAndParticles(dt, snowBoost) {
+      // Drifting magical snowflakes
+      snowflakes.forEach(sf => {
+        sf.y += sf.vy * dt * snowBoost;
+        sf.x += (sf.vx + Math.sin(performance.now() * 0.0012 + sf.wobble) * 0.015) * dt;
+        if (sf.y > 1.05) { sf.y = -0.05; sf.x = Math.random(); }
+        if (sf.x < -0.05) sf.x = 1.05;
+        if (sf.x > 1.05) sf.x = -0.05;
+
+        ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(0.92, 0.45 + snowBoost * 0.18)})`;
+        ctx.beginPath();
+        ctx.arc(sf.x * W, sf.y * H, sf.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Sparkles, hearts & musical notes
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 85 * dt; // soft floaty gravity
+        pt.life -= pt.decay * dt;
+        if (pt.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.life);
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(pt.rot);
+        ctx.fillStyle = pt.color;
+        ctx.font = `bold ${Math.round(pt.size)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(pt.sym, 0, 0);
+        ctx.restore();
+      }
+    }
+
+    // =========================================================================
+    // 4. MAIN ANIMATION LOOP & INTERACTIVE CONTROLS
+    // =========================================================================
+    function updatePlayUI() {
+      if (orchestra.playing) {
+        playIcon.textContent = '⏸';
+        playText.textContent = '暫停';
+        startOverlay.style.display = 'none';
+        tapHint.style.opacity = '1';
+      } else {
+        playIcon.textContent = '▶';
+        playText.textContent = '播放';
+        if (!hasStartedOnce) startOverlay.style.display = 'flex';
+      }
+    }
+
+    function startShow() {
+      hasStartedOnce = true;
+      orchestra.start();
+      updatePlayUI();
+      spawnParticles(princeScreenX, princeScreenY - 15, 10, 'note');
+    }
+
+    function togglePlay() {
+      if (orchestra.playing) {
+        orchestra.stop();
+        updatePlayUI();
+      } else {
+        startShow();
+      }
+    }
+
+    startBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      startShow();
+    });
+
+    playPauseBtn.addEventListener('click', togglePlay);
+
+    muteBtn.addEventListener('click', () => {
+      orchestra.setMuted(!orchestra.muted);
+      muteIcon.textContent = orchestra.muted ? '🔇' : '🔊';
+    });
+
+    trackSelect.addEventListener('change', () => {
+      const key = trackSelect.value;
+      orchestra.setTrack(key);
+      musicLabelEl.textContent = TRACKS[key].name;
+      if (!orchestra.playing && hasStartedOnce) startShow();
+    });
+
+    moveSelect.addEventListener('change', () => {
+      if (!orchestra.playing && hasStartedOnce) startShow();
+      spawnParticles(princeScreenX, princeScreenY - 10, 8, 'star');
+    });
+
+    // Click directly on stage / Prince for adorable interactive jump + chime!
+    canvas.addEventListener('click', (e) => {
+      if (!hasStartedOnce) {
+        startShow();
+        return;
+      }
+      const rect = canvas.getBoundingClientRect();
+      const cx = e.clientX - rect.left;
+      const cy = e.clientY - rect.top;
+      const dist = Math.hypot(cx - princeScreenX, cy - princeScreenY);
+      happyReactionTimer = 1.0;
+      if (dist < 85) {
+        spawnParticles(princeScreenX, princeScreenY - 20, 12, 'heart');
+        orchestra.playHappyChime();
+      } else {
+        spawnParticles(cx, cy, 8, 'star');
+        orchestra.playHappyChime();
+      }
+    });
+
+    // Live themechange listener (per generative_ui guidelines)
+    window.addEventListener('themechange', () => {
+      resize();
+    });
+
+    function render(now) {
+      const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+      const tSec = now / 1000;
+
+      if (happyReactionTimer > 0) {
+        happyReactionTimer = Math.max(0, happyReactionTimer - dt * 2.1);
+      }
+
+      const beat = orchestra.playing ? orchestra.getCurrentBeat() : previewBeat;
+      if (!orchestra.playing && hasStartedOnce) {
+        // Frozen cleanly on pause
+      } else if (!orchestra.playing) {
+        previewBeat += dt * 1.8;
+      }
+
+      const beatFrac = beat - Math.floor(beat);
+      const beatPulse = orchestra.playing ? Math.pow(1 - beatFrac, 2.6) : 0.15 * (0.5 + 0.5 * Math.sin(tSec * 3));
+
+      const { act, localBeat, progress } = getActiveActAndPhase(beat);
+
+      // Update top badge when playing
+      if (hasStartedOnce) {
+        if (currentActIdx !== act.id || !orchestra.playing) {
+          currentActIdx = act.id;
+        }
+        actTitleEl.textContent = `${act.emoji} ${act.title}`;
+        actDotEl.style.background = act.color;
+      }
+
+      // Emit delicate musical notes & sparkles on strong beats while dancing!
+      const beatInt = Math.floor(beat);
+      if (orchestra.playing && beatInt !== lastBeatInt) {
+        lastBeatInt = beatInt;
+        if (beatInt % 2 === 0) {
+          spawnParticles(princeScreenX + (Math.random() - 0.5) * 30, princeScreenY - 35, 2, act.id === 3 ? 'star' : 'note');
+        }
+      }
+
+      const pose = computePose(act.id, localBeat, progress, orchestra.playing, tSec);
+
+      drawBackground(tSec, beatPulse, pose.snowBoost);
+      if (pose.mouseVisible) {
+        drawCuteMouse(W * pose.mouseX, H * 0.78 + 20, pose.mouseScared, tSec);
+      }
+      drawNutcrackerPrince(pose, tSec);
+      updateAndDrawSnowAndParticles(dt, pose.snowBoost);
+      drawCurtains(beatPulse);
+
+      requestAnimationFrame(render);
+    }
+
+    requestAnimationFrame(render);
+  })();
+  </script>
+</body>
+</html>
